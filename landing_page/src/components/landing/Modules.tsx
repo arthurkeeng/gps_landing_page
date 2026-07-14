@@ -1,7 +1,15 @@
 import { motion } from "framer-motion";
-import { MODULES } from "./modules-data";
+import { ModuleDefinition, MODULES } from "./modules-data";
+import { useEffect, useState } from "react";
 
-export function Modules() {
+
+interface ModuleProps {
+  modules : ModuleDefinition[]
+}
+
+export function Modules({modules} : ModuleProps) {
+
+
   return (
     <section id="modules" className="py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -16,8 +24,8 @@ export function Modules() {
         </div>
 
         <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {MODULES.map((m, i) => {
-            const Icon = m.icon;
+          {modules.map((m, i) => {
+            // const Icon = m.icon;
             return (
               <motion.div
                 key={m.id}
@@ -27,14 +35,9 @@ export function Modules() {
                 transition={{ delay: (i % 5) * 0.05, duration: 0.5 }}
                 className="group relative rounded-2xl border border-border bg-card p-5 transition-all hover:border-teal/50 hover:shadow-glow"
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal/20 to-teal-glow/10 text-teal transition-transform group-hover:scale-110">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 text-base font-semibold">{m.name}</h3>
+                
+                <h3 className="mt-4 text-base font-semibold">{m.code}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.description}</p>
-                <p className="mt-4 text-xs text-muted-foreground">
-                  <span className="font-semibold text-foreground">${m.price}</span> / employee / mo
-                </p>
               </motion.div>
             );
           })}

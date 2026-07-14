@@ -10,6 +10,15 @@ export type ModuleDef = {
   price: number;
   icon: LucideIcon;
 };
+export type ModuleDefinition = {
+  id: string;
+  name: string;
+  description: string;
+  base_price: number;
+  per_employee_price : number;
+  code : string;
+  is_core : boolean;
+};
 
 export const MODULES: ModuleDef[] = [
   { id: "hris",        name: "HRIS",            description: "Central employee records and workforce management.", price: 3, icon: Users },

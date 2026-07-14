@@ -3,8 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 
+
+import {ModuleContextProvider} from "./components/context/modules_context.tsx"
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+        <ModuleContextProvider>
+      <App />
+    </ModuleContextProvider>
   </StrictMode>,
 )

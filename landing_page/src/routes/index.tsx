@@ -12,6 +12,8 @@ import { Testimonials } from "@/components/landing/Testimonials";
 import { FAQ } from "@/components/landing/FAQ";
 import { FinalCTA } from "@/components/landing/FinalCTA";
 import { Footer } from "@/components/landing/Footer";
+import { useEffect, useState } from "react";
+import { ModuleDefinition } from "@/components/landing/modules-data";
 
 const title = "GPS Workforce — All-in-One Workforce Operating System";
 const description =
@@ -41,15 +43,54 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+const urlPath = import.meta.env.VITE_API_URL;
+
 function Index() {
+
+    const [modules ,setModules] = useState<ModuleDefinition[]>([])
+  
+    // console.log("url path " , urlPath)
+  
+      const fetchModules = async () => {
+        try {
+          
+    
+          const response = await fetch(`${urlPath}/modules/get_modules`, {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+            },
+          });
+    
+          if (!response.ok) {
+            throw new Error("Failed to fetch modules");
+          }
+    
+          const result = await response.json();
+          setModules(result.modules);
+    
+        } catch (err) {
+          
+        } finally {
+          // setIsLoading(false);
+        }
+      };
+    
+    useEffect(()=>{
+      const loadModules = async () => {
+        await fetchModules();
+      };
+    
+      loadModules();
+    },[])
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Nav />
       <main>
         <Hero />
         <TrustLogos />
-        <Modules />
-        <PricingBuilder />
+        <Modules modules = {modules} />
+        <PricingBuilder modules = {modules} />
         <HowItWorks />
         <PayrollSection />
         <OnboardingSection />

@@ -1,91 +1,166 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Minus, Plus, Sparkles, ArrowRight } from "lucide-react";
-import { MODULES } from "./modules-data";
+import GPSCheckout from "./GetStarted";
 
-const DEFAULT_SELECTED = new Set(["hris", "payroll", "attendance", "leave"]);
+export interface ModuleDefinition {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
 
-export function PricingBuilder() {
-  const [selected, setSelected] = useState<Set<string>>(new Set(DEFAULT_SELECTED));
-  const [employees, setEmployees] = useState(150);
+  base_price: number;
+  per_employee_price: number;
 
-  const toggle = (id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+  is_core: boolean;
+  price: number;
+}
+
+interface PricingBuilderProps {
+  modules: ModuleDefinition[];
+}
+
+export function PricingBuilder({ modules }: PricingBuilderProps) {
+  const [selectedModules, setSelectedModules] = useState<ModuleDefinition[]>([]);
+  // const [selected, setSelected] = useState<Set<string>>(
+  //   new Set()
+  // );
+
+  const [employees, setEmployees] = useState(100);
+  const [months, setMonths] = useState<number>(3);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  /**
+   * Auto-select non-core modules marked as defaults.
+   * If you don't want auto-selection,
+   * remove this effect completely.
+   */
+
+  const coreModule = useMemo(() => {
+    return modules.find((m) => m.is_core) ?? null;
+  }, [modules]);
+
+  useEffect(() => {
+    if (!modules.length) return;
+
+    const defaults = modules.filter((m) => !m.is_core).slice(0, 4);
+
+    setSelectedModules(defaults);
+  }, [modules]);
+
+  const toggleModule = (module: ModuleDefinition) => {
+    setSelectedModules((prev) => {
+      const exists = prev.some((m) => m.id === module.id);
+
+      if (exists) {
+        return prev.filter((m) => m.id !== module.id);
+      }
+
+      return [...prev, module];
     });
   };
 
-  const { perEmp, monthly, annual } = useMemo(() => {
-    const perEmp = MODULES.filter((m) => selected.has(m.id)).reduce((s, m) => s + m.price, 0);
-    const monthly = perEmp * employees;
-    return { perEmp, monthly, annual: monthly * 12 };
-  }, [selected, employees]);
+  const pricing = useMemo(() => {
+    const coreCost =
+      Number(coreModule?.base_price ?? 0) + Number(coreModule?.per_employee_price ?? 0) * employees;
 
-  const fmt = (n: number) => "$" + n.toLocaleString("en-US");
+    const moduleBreakdown = selectedModules.map((module) => ({
+      ...module,
+      total: Number(module.base_price) + Number(module.per_employee_price) * employees,
+    }));
+
+    const optionalModulesCost = moduleBreakdown.reduce((sum, module) => sum + module.total, 0);
+
+    const monthly = coreCost + optionalModulesCost;
+
+    const total = monthly * months;
+    return {
+      coreCost,
+      moduleBreakdown,
+      optionalModulesCost,
+      monthly,
+      total,
+    };
+  }, [selectedModules, employees, coreModule]);
+
+  const formatCurrency = (amount: number) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 2,
+    }).format(amount);
 
   return (
     <section id="pricing" className="relative py-24 sm:py-32">
       <div className="absolute inset-0 -z-10 gradient-hero-bg opacity-60" />
+
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-teal">Pricing builder</p>
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-teal">
+            Pricing Builder
+          </p>
+
           <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">
             Build your <span className="text-gradient-teal">workforce platform</span>
           </h2>
+
           <p className="mt-4 text-base text-muted-foreground sm:text-lg">
-            Toggle the modules you need. Set your team size. See your price instantly — no hidden fees.
+            Select the modules your organization needs, enter your employee count, and instantly
+            estimate your monthly subscription.
           </p>
         </div>
 
-        <div className="mt-14 grid gap-6 lg:grid-cols-[1fr_380px]">
-          {/* Module grid */}
+        <div className="mt-14 grid gap-6 lg:grid-cols-[1fr_400px]">
+          {/* MODULES */}
           <div className="grid gap-3 sm:grid-cols-2">
-            {MODULES.map((m) => {
-              const Icon = m.icon;
-              const isOn = selected.has(m.id);
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => toggle(m.id)}
-                  className={`group relative flex items-start gap-4 rounded-2xl border p-4 text-left transition-all ${
-                    isOn
-                      ? "border-teal bg-teal/5 shadow-glow"
-                      : "border-border bg-card hover:border-foreground/30"
-                  }`}
-                >
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                      isOn ? "gradient-teal text-navy-deep" : "bg-muted text-muted-foreground group-hover:text-foreground"
+            {modules
+              .filter((m) => !m.is_core)
+              .map((module) => {
+                const isSelected = selectedModules.some((m) => m.id === module.id);
+
+                return (
+                  <button
+                    key={module.id}
+                    onClick={() => toggleModule(module)}
+                    className={`group relative flex items-start gap-4 rounded-2xl border p-4 text-left transition-all ${
+                      isSelected
+                        ? "border-teal bg-teal/5 shadow-glow"
+                        : "border-border bg-card hover:border-foreground/30"
                     }`}
                   >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold">{m.name}</p>
-                      <p className="text-sm font-medium text-muted-foreground">
-                        <span className="text-foreground">${m.price}</span>/emp
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="font-semibold">{module.name}</p>
+
+                          <p className="mt-1 text-xs text-muted-foreground">{module.description}</p>
+                        </div>
+
+                        <div className="text-right">
+                          <p className="text-sm font-medium">base : {formatCurrency(module.base_price)}</p>
+
+                          <p className="text-xs text-muted-foreground">
+                            +{formatCurrency(module.per_employee_price)}
+                            /employee
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                    <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{m.description}</p>
-                  </div>
-                  <div
-                    className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition-all ${
-                      isOn ? "border-teal bg-teal text-navy-deep" : "border-border bg-background opacity-0 group-hover:opacity-100"
-                    }`}
-                    aria-hidden
-                  >
-                    {isOn && <Check className="h-3 w-3" strokeWidth={3} />}
-                  </div>
-                </button>
-              );
-            })}
+
+                    <div
+                      className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border ${
+                        isSelected
+                          ? "border-teal bg-teal text-navy-deep"
+                          : "border-border bg-background opacity-0 group-hover:opacity-100"
+                      }`}
+                    >
+                      {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
+                    </div>
+                  </button>
+                );
+              })}
           </div>
 
-          {/* Summary card */}
+          {/* SUMMARY */}
           <div className="lg:sticky lg:top-24 h-fit">
             <motion.div
               layout
@@ -95,82 +170,162 @@ export function PricingBuilder() {
 
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-teal" />
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Your plan</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Pricing Summary
+                </p>
               </div>
 
-              {/* Employees stepper */}
+              {/* EMPLOYEE COUNTER */}
               <div className="mt-5">
-                <label className="text-xs font-medium text-muted-foreground">Number of employees</label>
+                <label className="text-xs font-medium text-muted-foreground">
+                  Number of Employees
+                </label>
+
                 <div className="mt-2 flex items-center gap-2 rounded-xl border border-border bg-card p-1">
                   <button
                     onClick={() => setEmployees((e) => Math.max(1, e - 10))}
                     className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-muted"
-                    aria-label="Decrease"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
+
                   <input
                     type="number"
                     value={employees}
                     min={1}
-                    onChange={(e) => setEmployees(Math.max(1, parseInt(e.target.value) || 1))}
+                    onChange={(e) => setEmployees(Math.max(1, Number(e.target.value) || 1))}
                     className="w-full bg-transparent text-center font-display text-xl font-semibold focus:outline-none"
                   />
+
                   <button
                     onClick={() => setEmployees((e) => e + 10)}
                     className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-muted"
-                    aria-label="Increase"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={1000}
-                  step={10}
-                  value={Math.min(employees, 1000)}
-                  onChange={(e) => setEmployees(parseInt(e.target.value))}
-                  className="mt-3 w-full accent-teal"
-                />
+              </div>
+              {/* Number of months COUNTER */}
+              <div className="mt-5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Number of months
+                </label>
+
+                <div className="mt-2 flex items-center gap-2 rounded-xl border border-border bg-card p-1">
+                  <button
+                    onClick={() => setMonths((e) => Math.max(1, e - 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-muted"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+
+                  <input
+                    type="number"
+                    value={months}
+                    min={1}
+                    onChange={(e) => setMonths(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full bg-transparent text-center font-display text-xl font-semibold focus:outline-none"
+                  />
+
+                  <button
+                    onClick={() => setMonths((e) => e + 1)}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-muted"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="my-5 h-px bg-border" />
 
+              {/* COST BREAKDOWN */}
               <div className="space-y-2 text-sm">
-                <Row label="Selected modules" value={`${selected.size} of ${MODULES.length}`} />
-                <Row label="Per employee" value={`$${perEmp}/mo`} />
-                <Row label="Employees" value={employees.toLocaleString()} />
+                <Row label="Core Platform" value={formatCurrency(pricing.coreCost)} />
+
+                <Row label="Optional Modules" value={formatCurrency(pricing.optionalModulesCost)} />
+
+                <Row label="Monthly Total" value={formatCurrency(pricing.monthly)} />
               </div>
 
               <div className="my-5 h-px bg-border" />
 
+              {/* MODULE BREAKDOWN */}
+              <div className="space-y-2 rounded-2xl border border-border p-4">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                  Selected Modules
+                </p>
+
+                {selectedModules.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No modules selected</p>
+                ) : (
+                  selectedModules.map((module) => {
+                    const total =
+                      Number(module.base_price) + Number(module.per_employee_price) * employees;
+
+                    return (
+                      <Row
+                        key={module.id}
+                        label={`${module.name} (${module.per_employee_price}/emp)`}
+                        value= {formatCurrency(total)}
+                      />
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="my-5 h-px bg-border" />
+
+              {/* TOTAL */}
               <div className="rounded-2xl gradient-navy p-5 text-white">
-                <p className="text-xs uppercase tracking-wider text-white/60">Monthly cost</p>
+                <p className="text-xs uppercase tracking-wider text-white/60">Monthly Cost * No of months</p>
+
                 <motion.p
-                  key={monthly}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  key={pricing.monthly}
+                  initial={{
+                    opacity: 0,
+                    y: 6,
+                  }}
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                  }}
                   className="mt-1 font-display text-4xl font-semibold"
                 >
-                  {fmt(monthly)}
+                  {formatCurrency(pricing.monthly * months)}
                 </motion.p>
-                <p className="mt-2 text-xs text-white/70">
-                  Annually <span className="font-semibold text-teal-glow">{fmt(annual)}</span>
-                </p>
               </div>
 
-              <button className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full gradient-teal px-6 py-3 text-sm font-semibold text-navy-deep transition-transform hover:scale-[1.02]">
+              <button
+                onClick={() => setIsCheckoutOpen(true)}
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full gradient-teal px-6 py-3 text-sm font-semibold text-navy-deep transition-transform hover:scale-[1.02]"
+              >
                 Get Started
                 <ArrowRight className="h-4 w-4" />
               </button>
+
               <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                14-day free trial · No credit card required
+                Pricing estimate only. Final pricing may vary based on implementation requirements.
               </p>
             </motion.div>
           </div>
         </div>
       </div>
+
+      {isCheckoutOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+          <div className="bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
+            <GPSCheckout
+              selectedModules={selectedModules}
+              monthlyPricing = {pricing.monthly}
+              coreModule={coreModule}
+              employeeCount={employees}
+              duration={months}
+              setIsCheckout = {setIsCheckoutOpen}
+              onClose={() => setIsCheckoutOpen(false)}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -13,7 +13,7 @@ export interface ModuleDefinition {
   per_employee_price: number;
 
   is_core: boolean;
-  price: number;
+  price?: number;
 }
 
 interface PricingBuilderProps {
@@ -59,28 +59,58 @@ export function PricingBuilder({ modules }: PricingBuilderProps) {
     });
   };
 
-  const pricing = useMemo(() => {
-    const coreCost =
-      Number(coreModule?.base_price ?? 0) + Number(coreModule?.per_employee_price ?? 0) * employees;
-
-    const moduleBreakdown = selectedModules.map((module) => ({
+ const pricing = useMemo(() => {
+  // Core module cost (base price only, per-employee price calculated separately)
+  const coreBasePrice = Number(coreModule?.base_price ?? 0);
+  const corePerEmployeePrice = Number(coreModule?.per_employee_price ?? 0);
+  
+  const coreEmployeeTotal = corePerEmployeePrice * employees;
+  // Calculate total core cost (base + per-employee)
+  const coreTotal = coreBasePrice + (corePerEmployeePrice * employees);
+  
+  // Calculate optional modules total (base price only, no per-employee)
+  const optionalModulesTotal = selectedModules.reduce((sum, module) => {
+    return sum + Number(module.base_price ?? 0);
+  }, 0);
+  
+  // Monthly total = core total (with per-employee) + optional modules base prices
+  const monthly = coreTotal + optionalModulesTotal;
+  
+  // Total = monthly * number of months
+  const total = monthly * months;
+  
+  // For display purposes, create a breakdown
+  const moduleBreakdown = [
+    {
+      id: coreModule?.id,
+      name: coreModule?.name || 'Core Platform',
+      code: coreModule?.code || 'core',
+      isCore: true,
+      basePrice: coreBasePrice,
+      perEmployeePrice: corePerEmployeePrice,
+      employeeCost: corePerEmployeePrice * employees,
+      total: coreTotal,
+    },
+    ...selectedModules.map((module) => ({
       ...module,
-      total: Number(module.base_price) + Number(module.per_employee_price) * employees,
-    }));
+      isCore: false,
+      employeeCost: 0, // Optional modules don't have per-employee pricing
+      total: Number(module.base_price ?? 0)
+    }))
+  ];
 
-    const optionalModulesCost = moduleBreakdown.reduce((sum, module) => sum + module.total, 0);
+  return {
+    coreBasePrice,
+    corePerEmployeePrice,
+    coreTotal,
+    optionalModulesTotal,
+    monthly,
+    total,
+    moduleBreakdown,
+    coreEmployeeTotal
 
-    const monthly = coreCost + optionalModulesCost;
-
-    const total = monthly * months;
-    return {
-      coreCost,
-      moduleBreakdown,
-      optionalModulesCost,
-      monthly,
-      total,
-    };
-  }, [selectedModules, employees, coreModule]);
+  };
+}, [selectedModules, employees, coreModule, months]);
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("en-US", {
@@ -138,10 +168,7 @@ export function PricingBuilder({ modules }: PricingBuilderProps) {
                         <div className="text-right">
                           <p className="text-sm font-medium">base : {formatCurrency(module.base_price)}</p>
 
-                          <p className="text-xs text-muted-foreground">
-                            +{formatCurrency(module.per_employee_price)}
-                            /employee
-                          </p>
+                          
                         </div>
                       </div>
                     </div>
@@ -240,9 +267,12 @@ export function PricingBuilder({ modules }: PricingBuilderProps) {
 
               {/* COST BREAKDOWN */}
               <div className="space-y-2 text-sm">
-                <Row label="Core Platform" value={formatCurrency(pricing.coreCost)} />
+                <Row label="Core Platform" value={formatCurrency(pricing.coreBasePrice)} />
+                <Row label="Per Employee Cost" value={formatCurrency(pricing.corePerEmployeePrice)} />
+                <Row label="Total Employee Cost" value={formatCurrency(pricing.coreEmployeeTotal
+)} />
 
-                <Row label="Optional Modules" value={formatCurrency(pricing.optionalModulesCost)} />
+                <Row label="Optional Modules" value={formatCurrency(pricing.optionalModulesTotal)} />
 
                 <Row label="Monthly Total" value={formatCurrency(pricing.monthly)} />
               </div>
@@ -260,12 +290,12 @@ export function PricingBuilder({ modules }: PricingBuilderProps) {
                 ) : (
                   selectedModules.map((module) => {
                     const total =
-                      Number(module.base_price) + Number(module.per_employee_price) * employees;
+                      Number(module.base_price) ;
 
                     return (
                       <Row
                         key={module.id}
-                        label={`${module.name} (${module.per_employee_price}/emp)`}
+                        label={`${module.name} `}
                         value= {formatCurrency(total)}
                       />
                     );

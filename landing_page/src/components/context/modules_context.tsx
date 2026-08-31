@@ -105,7 +105,6 @@ export const ModuleContextProvider = ({
   };
 
 useEffect(()=>{
-  console.log("RUnning")
   const loadModules = async () => {
     await fetchModules();
   };

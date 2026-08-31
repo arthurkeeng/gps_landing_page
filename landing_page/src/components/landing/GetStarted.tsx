@@ -30,7 +30,8 @@ const GPSCheckout = ({
         employee_count: employeeCount,
         subscription_months: duration,
         selected_modules: selectedModules.map((module) => module.id),
-        payment_provider : "flutterwave"
+        payment_provider : "flutterwave", 
+        purpose : "new_subscription"
       };
 
   const handleSubmit = async () =>{
